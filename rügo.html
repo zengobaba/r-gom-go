@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>π — Pi Sayısı Sunumu</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&family=Orbitron:wght@700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --pi: #f9a825;
+      --deep: #0d1117;
+      --card: #161b22;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --pink: #ff7b72;
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: var(--deep);
+      color: #e6edf3;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ── Floating digits background ── */
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      opacity: .12;
+    }
+
+    /* ── Slide wrapper ── */
+    #deck {
+      position: relative;
+      z-index: 1;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .slide {
+      position: absolute;
+      width: 88vw;
+      max-width: 1100px;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(40px) scale(.97);
+      transition: opacity .55s ease, transform .55s ease;
+      pointer-events: none;
+    }
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: all;
+    }
+    .slide.exit {
+      opacity: 0;
+      transform: translateY(-40px) scale(.97);
+    }
+
+    /* ── Typography ── */
+    h1 { font-family: 'Orbitron', sans-serif; font-size: clamp(2.2rem,5vw,4.5rem); color: var(--pi); }
+    h2 { font-size: clamp(1.6rem,3.5vw,2.8rem); color: var(--accent); margin-bottom: .6em; }
+    p, li { font-size: clamp(1rem,2vw,1.45rem); line-height: 1.7; color: #c9d1d9; }
+    ul { list-style: none; padding: 0; }
+    li { padding: .4em 0; }
+    li::before { content: "π "; color: var(--pi); font-weight: 900; }
+
+    .big-pi {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(5rem,18vw,14rem);
+      color: var(--pi);
+      text-shadow: 0 0 60px #f9a82566;
+      line-height: 1;
+      animation: pulse 3s ease-in-out infinite;
+    }
+
+    .sub { font-size: clamp(.85rem,1.6vw,1.1rem); color: #8b949e; margin-top: .5em; }
+    .digits { font-family: 'Orbitron', sans-serif; font-size: clamp(.9rem,1.8vw,1.25rem); color: var(--green); letter-spacing: .1em; word-break: break-all; }
+
+    /* ── Cards ── */
+    .card-grid { display: flex; gap: 1.4rem; justify-content: center; flex-wrap: wrap; margin-top: 1.4rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid #30363d;
+      border-radius: 16px;
+      padding: 1.4rem 1.8rem;
+      flex: 1 1 200px;
+      max-width: 260px;
+      transition: transform .3s, box-shadow .3s;
+    }
+    .card:hover { transform: translateY(-6px); box-shadow: 0 10px 30px #0008; }
+    .card .icon { font-size: 2.4rem; margin-bottom: .5rem; }
+    .card h3 { font-size: 1.05rem; color: var(--pi); margin-bottom: .4rem; }
+    .card p { font-size: .9rem; }
+
+    /* ── Timeline ── */
+    .timeline { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; text-align: left; }
+    .tl-item { display: flex; gap: 1.2rem; align-items: flex-start; }
+    .tl-year { font-family: 'Orbitron', sans-serif; color: var(--pi); font-size: 1rem; min-width: 100px; padding-top: .1em; }
+    .tl-text { font-size: clamp(.85rem,1.5vw,1.05rem); color: #c9d1d9; border-left: 2px solid #30363d; padding-left: 1rem; }
+
+    /* ── Circle anim ── */
+    #circle-svg { width: min(50vw,340px); height: auto; margin: 1rem auto; }
+    #circle-path { stroke-dasharray: 1006; stroke-dashoffset: 1006; animation: drawCircle 2.5s ease forwards; }
+    @keyframes drawCircle { to { stroke-dashoffset: 0; } }
+
+    /* ── Formula ── */
+    .formula-box {
+      display: inline-block;
+      background: var(--card);
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 1rem 2.5rem;
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.2rem,3vw,2.2rem);
+      color: var(--accent);
+      margin: 1rem 0;
+    }
+
+    /* ── Progress bar ── */
+    #progress {
+      position: fixed;
+      top: 0; left: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--pi), var(--pink));
+      transition: width .4s ease;
+      z-index: 10;
+    }
+
+    /* ── Nav ── */
+    #nav {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 1rem;
+      z-index: 10;
+    }
+    .nav-btn {
+      background: var(--card);
+      border: 1px solid #30363d;
+      color: #e6edf3;
+      font-family: 'Nunito', sans-serif;
+      font-size: 1.05rem;
+      padding: .55rem 1.6rem;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: background .25s, color .25s;
+    }
+    .nav-btn:hover { background: var(--pi); color: var(--deep); }
+    #slide-counter { color: #8b949e; line-height: 2.4rem; font-size: .95rem; min-width: 60px; text-align: center; }
+
+    /* ── Keyframes ── */
+    @keyframes pulse { 0%,100%{text-shadow:0 0 40px #f9a82566} 50%{text-shadow:0 0 80px #f9a825cc} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .delay1{animation:fadeUp .6s .1s both}
+    .delay2{animation:fadeUp .6s .25s both}
+    .delay3{animation:fadeUp .6s .4s both}
+    .delay4{animation:fadeUp .6s .55s both}
+  </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div id="progress"></div>
+
+<div id="deck">
+
+  <!-- SLIDE 1: Kapak -->
+  <div class="slide active" id="s1">
+    <div class="big-pi">π</div>
+    <h1 style="margin-top:.3em">Pi Sayısı</h1>
+    <p class="sub delay2">Matematiğin en gizemli sabiti</p>
+    <p class="sub delay3" style="margin-top:1.2em">3.14159265358979…</p>
+  </div>
+
+  <!-- SLIDE 2: Pi sayısını nedir? -->
+  <div class="slide" id="s2">
+    <h2>Pi Nedir?</h2>
+    <svg id="circle-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="110" cy="110" r="90" stroke="#30363d" stroke-width="1.5" stroke-dasharray="4 4"/>
+      <circle id="circle-path" cx="110" cy="110" r="80" stroke="#f9a825" stroke-width="4" stroke-linecap="round"/>
+      <line x1="110" y1="110" x2="190" y2="110" stroke="#58a6ff" stroke-width="2.5"/>
+      <text x="145" y="105" fill="#58a6ff" font-size="13" font-family="Nunito,sans-serif">r</text>
+      <text x="95" y="115" fill="#f9a825" font-size="22" font-family="Orbitron,sans-serif">π</text>
+    </svg>
+    <div class="formula-box delay2">C = 2πr &nbsp;|&nbsp; A = πr²</div>
+    <p class="delay3">Pi sayısı, bir çemberin <strong>çevresinin</strong> çapına oranıdır.<br>Bu oran her zaman aynı sabit değeri verir.</p>
+  </div>
+
+  <!-- SLIDE 3: Rakamları -->
+  <div class="slide" id="s3">
+    <h2>İlk 50 Basamak</h2>
+    <p class="digits delay1" id="digits-display">
+      3.14159265358979323846 26433832795028841971 69399375105
+    </p>
+    <p class="delay2" style="margin-top:1.2rem">Pi <strong>irrasyonel</strong> ve <strong>aşkın</strong> bir sayıdır.<br>Basamakları hiç tekrar etmez, sonsuza kadar devam eder.</p>
+    <div class="card-grid delay3">
+      <div class="card">
+        <div class="icon">🔢</div>
+        <h3>Bilinirlik</h3>
+        <p>Bugüne kadar <strong>100 trilyon</strong> basamağı hesaplandı.</p>
+      </div>
+      <div class="card">
+        <div class="icon">♾️</div>
+        <h3>Sonsuzdur</h3>
+        <p>Ondalık açılımı hiç bitmez, periyodik değildir.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧮</div>
+        <h3>Ezberleme rekoru</h3>
+        <p>Dünya rekoru <strong>70.000</strong> basamak.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: Tarihçe -->
+  <div class="slide" id="s4">
+    <h2>Kısa Tarihçe</h2>
+    <div class="timeline">
+      <div class="tl-item delay1">
+        <div class="tl-year">~1900 BC</div>
+        <div class="tl-text">Babilliler pi'yi yaklaşık <strong>3,125</strong> olarak kullandı.</div>
+      </div>
+      <div class="tl-item delay2">
+        <div class="tl-year">~250 BC</div>
+        <div class="tl-text">Arşimet, çokgenler yöntemiyle <strong>3.1408 – 3.1429</strong> aralığını buldu.</div>
+      </div>
+      <div class="tl-item delay3">
+        <div class="tl-year">1706</div>
+        <div class="tl-text">William Jones ilk kez <strong>π (pi)</strong> sembolünü kullandı.</div>
+      </div>
+      <div class="tl-item delay4">
+        <div class="tl-year">1761</div>
+        <div class="tl-text">Lambert, pi'nin <strong>irrasyonel</strong> olduğunu kanıtladı.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: Nerelerde kullanılır -->
+  <div class="slide" id="s5">
+    <h2>Pi Nerede Karşımıza Çıkar?</h2>
+    <div class="card-grid">
+      <div class="card delay1">
+        <div class="icon">🏗️</div>
+        <h3>Mühendislik</h3>
+        <p>Silindir, küre, dişli hesaplamaları, boru çapları.</p>
+      </div>
+      <div class="card delay2">
+        <div class="icon">🌊</div>
+        <h3>Fizik</h3>
+        <p>Dalga denklemi, elektromanyetizma, Fourier serileri.</p>
+      </div>
+      <div class="card delay3">
+        <div class="icon">💻</div>
+        <h3>Bilgisayar</h3>
+        <p>Grafik render, oyun fiziği, şifreleme algoritmaları.</p>
+      </div>
+      <div class="card delay4">
+        <div class="icon">🌍</div>
+        <h3>Coğrafya</h3>
+        <p>Dünya'nın çevresini ve alanını hesaplamak için.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: Eğlenceli Gerçekler -->
+  <div class="slide" id="s6">
+    <h2>Eğlenceli Gerçekler</h2>
+    <ul class="delay1">
+      <li>14 Mart (3/14) dünyada <strong>Pi Günü</strong> olarak kutlanır.</li>
+      <li>Pi içinde her rakam sonsuz kez geçer — senin doğum günün de!</li>
+      <li>Euler'in ünlü kimliği: <strong>e<sup>iπ</sup> + 1 = 0</strong></li>
+      <li>NASA uzay hesaplamalarında yalnızca <strong>15 basamak</strong> kullanır.</li>
+      <li>Pi hiçbir zaman tam kesir olarak yazılamaz.</li>
+    </ul>
+  </div>
+
+  <!-- SLIDE 7: Kapanış -->
+  <div class="slide" id="s7">
+    <div class="big-pi" style="font-size:clamp(3rem,10vw,8rem)">3.14159…</div>
+    <h2 style="margin-top:.6em">Sonsuza Uzanan Bir Sayı</h2>
+    <p class="delay2" style="max-width:600px;margin:1rem auto">
+      Pi sadece bir matematik sabiti değil; evrenin dili, geometrinin kalbi ve
+      bilimin temel taşıdır.
+    </p>
+    <p class="sub delay3" style="margin-top:2rem">🎓 Hazırlayan: Rüzgar Efe Tutak Sınıf:8/B Okul No:513</p>
+  </div>
+
+</div><!-- /#deck -->
+
+<!-- Nav -->
+<div id="nav">
+  <button class="nav-btn" id="prev-btn">◀ Geri</button>
+  <span id="slide-counter">1 / 7</span>
+  <button class="nav-btn" id="next-btn">İleri ▶</button>
+</div>
+
+<script>
+  /* ── Background floating digits ── */
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  const PI_DIGITS = '31415926535897932384626433832795028841971693993751058209749445923078164062862089986280348253421170679';
+  let drops = [];
+
+  function initCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const cols = Math.floor(canvas.width / 28);
+    drops = Array.from({length: cols}, () => Math.random() * -canvas.height / 18);
+  }
+
+  function drawBg() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = '18px Orbitron, monospace';
+    ctx.fillStyle = '#f9a825';
+    drops.forEach((y, i) => {
+      const ch = PI_DIGITS[Math.floor(Math.random() * PI_DIGITS.length)];
+      ctx.fillText(ch, i * 28, y * 18);
+      drops[i] = y > canvas.height / 18 + 2 ? -2 : y + .07;
+    });
+  }
+
+  initCanvas();
+  window.addEventListener('resize', initCanvas);
+  setInterval(drawBg, 60);
+
+  /* ── Slide logic ── */
+  const slides = document.querySelectorAll('.slide');
+  const counter = document.getElementById('slide-counter');
+  const progress = document.getElementById('progress');
+  let cur = 0;
+
+  function goTo(n) {
+    slides[cur].classList.remove('active');
+    slides[cur].classList.add('exit');
+    setTimeout(() => slides[cur > n ? cur : cur].classList.remove('exit'), 600);
+    cur = n;
+    slides[cur].classList.add('active');
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+    progress.style.width = `${((cur + 1) / slides.length) * 100}%`;
+
+    // re-trigger circle anim
+    if (cur === 1) {
+      const p = document.getElementById('circle-path');
+      p.style.animation = 'none';
+      void p.offsetWidth;
+      p.style.animation = '';
+    }
+  }
+
+  document.getElementById('next-btn').addEventListener('click', () => { if (cur < slides.length - 1) goTo(cur + 1); });
+  document.getElementById('prev-btn').addEventListener('click', () => { if (cur > 0) goTo(cur - 1); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') { if (cur < slides.length - 1) goTo(cur + 1); }
+    if (e.key === 'ArrowLeft') { if (cur > 0) goTo(cur - 1); }
+  });
+
+  // Touch swipe
+  let tx = 0;
+  document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; });
+  document.addEventListener('touchend', e => {
+    const dx = tx - e.changedTouches[0].clientX;
+    if (Math.abs(dx) > 40) { dx > 0 ? (cur < slides.length-1 && goTo(cur+1)) : (cur > 0 && goTo(cur-1)); }
+  });
+
+  // init progress
+  progress.style.width = `${(1 / slides.length) * 100}%`;
+</script>
+</body>
+</html>
